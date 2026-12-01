@@ -12,6 +12,25 @@ import { drawGame } from './render.js';
 const DAY_LENGTH = 80; // seconds per full day+night; day 0–0.62, night after.
 const WIN_DAY = 5;
 
+// Best run, kept across sessions in localStorage so a castaway can chase
+// their own record. Storage is garnish — any failure (file://, blocked
+// cookies) falls back to a fresh record and never crashes the game.
+const BEST_KEY = 'tidehollow-best';
+function loadBest() {
+  try {
+    const raw = localStorage.getItem(BEST_KEY);
+    if (!raw) return { day: 1, score: 0 };
+    const b = JSON.parse(raw);
+    return { day: Math.max(1, b.day | 0), score: Math.max(0, b.score | 0) };
+  } catch { return { day: 1, score: 0 }; }
+}
+function saveBest(day, score) {
+  try { localStorage.setItem(BEST_KEY, JSON.stringify({ day, score })); } catch { /* ignore */ }
+}
+function runScore(game) {
+  return game.stats.gathered * 10 + game.stats.crafted * 50 + game.stats.wolvesDriven * 25 + (game.day - 1) * 100;
+}
+
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const params = new URLSearchParams(location.search);
@@ -22,6 +41,7 @@ const sharedInput = createInput(canvas);
 
 export function createGame() {
   const world = createWorld(seed);
+  const storedBest = loadBest();
   const game = {
     state: 'title', day: 1, timeOfDay: 0.12, elapsed: 0,
     isNight: false, darkness: 0, raining: false, rainDrops: [],
@@ -32,7 +52,8 @@ export function createGame() {
     wolves: createWolves(), structures: [], particles: [], messages: [], floaters: [],
     camera: { x: 0, y: 0 }, shake: 0, moveTarget: null, objective: '',
     stats: { gathered: 0, crafted: 0, wolvesDriven: 0 },
-    endReason: '', bestDay: 1, showHelp: true, showTouch: false,
+    endReason: '', bestDay: storedBest.day, bestScore: storedBest.score, newBest: false,
+    showHelp: true, showTouch: false,
     sounds: createSounds(), input: sharedInput, nightSpawned: 0, lastRainCheck: 0,
   };
   game.addMessage = (text) => {
@@ -52,7 +73,14 @@ export function createGame() {
     if (game.state !== 'playing') return;
     game.state = won ? 'won' : 'lost';
     game.endReason = reason;
+    // Beating the stored record — furthest day or highest score — saves
+    // the new best and flags it for the end screen's NEW BEST badge.
+    const score = runScore(game);
+    const prevBestDay = game.bestDay, prevBestScore = game.bestScore;
     game.bestDay = Math.max(game.bestDay, game.day);
+    game.bestScore = Math.max(game.bestScore, score);
+    game.newBest = game.day > prevBestDay || score > prevBestScore;
+    if (game.newBest) saveBest(game.bestDay, game.bestScore);
     if (won) game.sounds.win();
   };
   game.startGame = () => {
@@ -64,6 +92,7 @@ export function createGame() {
     // never fire after the first start.
     const keep = {
       input: game.input, sounds: game.sounds, showTouch: game.showTouch, bestDay: game.bestDay,
+      bestScore: game.bestScore,
       addMessage: game.addMessage, burst: game.burst, endGame: game.endGame,
       startGame: game.startGame, floater: game.floater,
     };
@@ -336,7 +365,8 @@ window.__tide = {
     state: game.state, day: game.day, timeOfDay: game.timeOfDay, isNight: game.isNight,
     hp: game.player.hp, hunger: game.player.hunger, inv: { ...game.player.inv },
     hasSpear: game.player.hasSpear, wolves: game.wolves.length, objective: game.objective,
-    score: game.stats.gathered * 10 + game.stats.crafted * 50 + game.stats.wolvesDriven * 25 + (game.day - 1) * 100,
+    score: runScore(game),
+    bestDay: game.bestDay, bestScore: game.bestScore, newBest: game.newBest,
     structures: game.structures.map((s) => s.type), messages: game.messages.map((m) => m.text),
   }),
   setTime: (t) => { game.timeOfDay = t; updateClock(0); },

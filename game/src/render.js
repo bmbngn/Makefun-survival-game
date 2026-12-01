@@ -467,9 +467,9 @@ function drawTitle(ctx, game) {
   ctx.fillText('Press ENTER or tap to begin  •  WASD move  •  E gather  •  Space attack', 480, 330);
   ctx.fillStyle = '#cfe8d8'; ctx.font = '15px Georgia';
   ctx.fillText('Survive 5 days to win. Hunger drains faster at night — fire is life.', 480, 366);
-  if (game.bestDay > 1) {
+  if (game.bestDay > 1 || game.bestScore > 0) {
     ctx.fillStyle = '#f6e27a'; ctx.font = 'bold 16px Georgia';
-    ctx.fillText(`Best so far: survived to Day ${game.bestDay}`, 480, 400);
+    ctx.fillText(`Best so far: survived to Day ${game.bestDay}  •  ★ ${game.bestScore}`, 480, 400);
   }
 }
 
@@ -484,8 +484,12 @@ function drawEndScreen(ctx, game) {
   ctx.fillText(`You reached Day ${game.day} — ${game.stats.gathered} things gathered, ${game.stats.crafted} built, ${game.stats.wolvesDriven} wolves driven off.`, 480, 310);
   const score = game.stats.gathered * 10 + game.stats.crafted * 50 + game.stats.wolvesDriven * 25 + (game.day - 1) * 100;
   ctx.fillText(`Score ★ ${score}`, 480, 338);
+  if (game.newBest) {
+    ctx.fillStyle = '#f1c40f'; ctx.font = 'bold 24px Georgia';
+    ctx.fillText('★ NEW BEST! ★', 480, 372);
+  }
   ctx.fillStyle = '#f1c40f'; ctx.font = 'bold 22px Georgia';
-  ctx.fillText('Press ENTER to play again', 480, 370);
+  ctx.fillText('Press ENTER to play again', 480, 406);
 }
 
 function drawHelpCard(ctx, game) {
